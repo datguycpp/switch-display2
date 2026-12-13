@@ -1,0 +1,29 @@
+SDK := $(DEVKITPRO)
+PORT := $(SDK)/portlibs/switch
+NX := $(SDK)/libnx
+OUT := build/SwitchDisplay
+CXX_NX := $(SDK)/devkitA64/bin/aarch64-none-elf-g++
+ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
+
+all: $(OUT).nro
+
+$(OUT).elf: source/main.cpp source/*.hpp Makefile
+	mkdir -p build
+	$(CXX_NX) $(ARCH) -O2 -Wall -Wextra -std=gnu++17 -D__SWITCH__ -fno-exceptions -fno-rtti \
+	  -isystem $(PORT)/include -isystem $(NX)/include -specs=$(NX)/switch.specs $< \
+	  -L$(PORT)/lib -L$(NX)/lib -ljpeg -lnx -o $@
+
+$(OUT).nro: $(OUT).elf
+	nacptool --create "Switch Display" "datguycpp" 0.1.0 $(OUT).nacp
+	elf2nro $< $@ --icon=$(NX)/default_icon.jpg --nacp=$(OUT).nacp
+
+.PHONY: all test
+test:
+	mkdir -p build
+	$(CXX) -std=c++17 -Wall -Wextra tests/stream.cpp -o build/test
+	build/test
+	sh tests/live.sh
+	$(CXX) -std=c++17 -Wall -Wextra -I$(JPEG_PREFIX)/include -L$(JPEG_PREFIX)/lib tests/video.cpp -ljpeg -o build/video
+	build/video
+
+JPEG_PREFIX ?= /opt/homebrew/opt/jpeg-turbo
