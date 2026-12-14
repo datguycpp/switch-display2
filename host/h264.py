@@ -70,14 +70,14 @@ class Viewer(http.server.BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             pass
         finally:
-            proc.stdout.close()
             if proc.poll() is None:
                 proc.terminate()
                 try:
-                    proc.wait(timeout=2)
+                    proc.communicate(timeout=2)
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+            proc.stdout.close()
 
 
 def main():
