@@ -23,6 +23,7 @@ test:
 	$(CXX) -std=c++17 -Wall -Wextra tests/stream.cpp -o build/test
 	build/test
 	sh tests/live.sh
+	sh tests/h264.sh
 	$(CXX) -std=c++17 -Wall -Wextra -I$(JPEG_PREFIX)/include -L$(JPEG_PREFIX)/lib tests/video.cpp -ljpeg -o build/video
 	build/video
 

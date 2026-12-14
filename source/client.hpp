@@ -13,8 +13,8 @@ struct Socket {
     ~Socket() { if (fd >= 0) close(fd); }
 };
 
-template<class Running, class Draw>
-const char* view(const char* ip, unsigned port, Running running, Draw draw) {
+template<class Running, class Feed>
+const char* receiveStream(const char* ip, unsigned port, const char* path, Running running, Feed feed) {
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
@@ -28,7 +28,8 @@ const char* view(const char* ip, unsigned port, Running running, Draw draw) {
         return "Connection failed";
     char request[128];
     int len = snprintf(request, sizeof(request),
-        "GET /mjpeg HTTP/1.0\r\nHost: %s:%u\r\nConnection: close\r\n\r\n", ip, port);
+        "GET /%s HTTP/1.0\r\nHost: %s:%u\r\nConnection: close\r\n\r\n", path, ip, port);
+    if (len <= 0 || size_t(len) >= sizeof(request)) return "Invalid request";
     for (int sent = 0, ticks = 0; sent < len; ++ticks) {
         if (!running()) return "Stopped";
         if (ticks >= 100) return "Connection timed out";
@@ -40,7 +41,6 @@ const char* view(const char* ip, unsigned port, Running running, Draw draw) {
         sent += n;
     }
     p.events = POLLIN;
-    Stream stream;
     std::vector<uint8_t> buffer(65536);
     int idle = 0;
     while (running()) {
@@ -54,7 +54,15 @@ const char* view(const char* ip, unsigned port, Running running, Draw draw) {
         if (n < 0 && (errno == EAGAIN || errno == EINTR)) continue;
         if (n <= 0) return "Host closed stream";
         idle = 0;
-        if (!stream.feed(buffer.data(), n, draw)) return "Invalid stream or JPEG (disable --tiles)";
+        if (auto error = feed(buffer.data(), n)) return error;
     }
     return "Stopped";
+}
+
+template<class Running, class Draw>
+const char* view(const char* ip, unsigned port, Running running, Draw draw) {
+    Stream stream;
+    return receiveStream(ip, port, "mjpeg", running, [&](const uint8_t* data, int n) {
+        return stream.feed(data, n, draw) ? nullptr : "Invalid stream or JPEG (disable --tiles)";
+    });
 }
