@@ -1,5 +1,5 @@
 #include <switch.h>
-#include "client.hpp"
+#include "h264.hpp"
 #include "video.hpp"
 
 static bool edit(char* ip, size_t size) {
@@ -18,7 +18,7 @@ static bool edit(char* ip, size_t size) {
     return true;
 }
 
-static const char* display(const char* ip, PadState& pad, bool& quit) {
+static const char* display(const char* ip, PadState& pad, bool& quit, bool h264) {
     Framebuffer fb{};
     if (R_FAILED(framebufferCreate(&fb, nwindowGetDefault(), 1280, 720,
                                    PIXEL_FORMAT_RGBA_8888, 2))) return "Display setup failed";
@@ -42,7 +42,14 @@ static const char* display(const char* ip, PadState& pad, bool& quit) {
         framebufferEnd(&fb);
         return true;
     };
-    auto status = view(ip, 8090, running, draw);
+    auto present = [&](const uint8_t* pixels) {
+        u32 stride;
+        auto dst = static_cast<uint8_t*>(framebufferBegin(&fb, &stride));
+        for (int row = 0; row < 720; ++row)
+            memcpy(dst + row * stride, pixels + row * 5120, 5120);
+        framebufferEnd(&fb);
+    };
+    auto status = h264 ? viewH264(ip, 8090, running, present) : view(ip, 8090, running, draw);
     framebufferClose(&fb);
     return status;
 }
@@ -54,6 +61,7 @@ int main() {
     bool network = R_SUCCEEDED(socketInitializeDefault());
     char ip[16]{};
     bool quit = false;
+    bool h264 = true;
     const char* status = network ? "Enter your computer's LAN address." : "Socket setup failed.";
     while (!quit) {
         consoleInit(nullptr);
@@ -63,6 +71,7 @@ int main() {
             padUpdate(&pad);
             auto down = padGetButtonsDown(&pad);
             if (down & HidNpadButton_Plus) { quit = true; break; }
+            if (down & HidNpadButton_Y) h264 = !h264;
             if (network && (down & HidNpadButton_X)) {
                 status = edit(ip, sizeof(ip)) ? "Ready" : "Cancelled or invalid IPv4 address";
                 padUpdate(&pad);
@@ -70,16 +79,17 @@ int main() {
                 connectNow = true;
                 break;
             }
-            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.1.0\x1b[0m"
+            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.2.0\x1b[0m"
                    "\x1b[8;6HComputer    %s : 8090"
                    "\x1b[11;6H%s"
+                   "\x1b[14;6H[Y] Mode    %s"
                    "\x1b[16;6H[X] Edit IP       [A] Connect       [+] Exit"
                    "\x1b[18;6HPress B while viewing to disconnect.",
-                   ip[0] ? ip : "unset", status);
+                   ip[0] ? ip : "unset", status, h264 ? "H.264 / NVDEC" : "MJPEG");
             consoleUpdate(nullptr);
         }
         consoleExit(nullptr);
-        if (connectNow) status = display(ip, pad, quit);
+        if (connectNow) status = display(ip, pad, quit, h264);
     }
     if (network) socketExit();
     return 0;
