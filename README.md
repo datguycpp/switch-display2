@@ -2,9 +2,10 @@
 
 A native Nintendo Switch homebrew viewer and Python desktop streaming host.
 Choose H.264 (default) or MJPEG with **Y** in the viewer. Both modes are
-view-only, without audio or desktop input. No DNS changes are needed.
+view-only by default. Both support optional Mac mouse control. Audio is
+unavailable. No DNS changes are needed.
 
-## H.264 first connection (0.2.0 test build)
+## H.264 first connection (0.3.0 test build)
 
 Use a trusted private LAN. Video is unencrypted and unauthenticated. Anyone
 with network access to the port can view the desktop. Do not forward the port.
@@ -41,6 +42,46 @@ explicit software encoding or for a synthetic test on Linux. Live H.264 screen
 capture currently supports macOS only. The viewer requires Tegra NVDEC for
 H.264 and converts decoded frames to RGBA on the CPU. If initialization or
 playback fails, record the menu error, stop the H.264 server and try MJPEG.
+
+## Touchscreen and Joy-Con mouse on macOS
+
+Use the updated host and viewer together. Grant the terminal Screen Recording
+and Accessibility permissions in System Settings → Privacy & Security, then
+restart the terminal. Start one of these commands with your Mac's LAN IP.
+
+```sh
+# H.264
+python3 host/h264.py --preset mac --bind 192.168.1.42 --screen 0 --mouse
+
+# MJPEG
+python3 host/switchdisplay.py --preset mac-mirror --bind 192.168.1.42 --screen 0 --mouse
+```
+
+1. On the Switch press **X** to enter the IP and **Y** to match the video mode.
+2. Press **L** and enter the eight-digit PIN printed by the Mac, including any
+   leading zeros. Press **A** to connect. Editing the IP clears the PIN.
+3. Test on an empty desktop area before trying a drag. Press **B** to
+   disconnect. Press **L** again in the menu to clear the PIN for view-only use.
+
+| Input | Action |
+| --- | --- |
+| One finger | Touch down to press left, slide to drag, lift to release |
+| Left stick | Move the pointer, with faster movement at larger deflections |
+| ZR | Left click, or hold while moving to drag |
+| ZL | Right click |
+| Right stick up/down | Scroll vertically |
+| B / + | Disconnect / exit |
+
+The mouse follows the selected display. Touching a black bar releases a drag.
+Multiple fingers cancel touch until all fingers lift. If the input connection
+drops or goes idle for 1.5 seconds, the host releases held buttons. The PIN
+lasts until the host restarts. Restart the host without `--mouse` to disable
+control for everyone.
+
+Keep TCP 8090 (video) and 8091 (mouse) on a trusted private network. The PIN
+protects mouse access only. Both channels, including the PIN, travel in
+plaintext. Mouse mode requires live Mac capture. It is unavailable for test
+patterns, custom sources, tiled or stretched video, and browser dry runs.
 
 ## MJPEG compatibility mode
 
