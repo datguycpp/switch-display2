@@ -8,3 +8,11 @@ trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 sleep 1
 kill -0 "$pid"
 build/h264
+# The single-viewer host accepts another request once the encoder has exited.
+python3 - <<'PY'
+import http.client
+conn = http.client.HTTPConnection("127.0.0.1", 18091, timeout=5)
+conn.request("GET", "/")
+assert conn.getresponse().status == 404
+conn.close()
+PY

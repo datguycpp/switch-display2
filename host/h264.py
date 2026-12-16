@@ -2,6 +2,7 @@
 import argparse
 import http.server
 import select
+import signal
 import socket
 import subprocess
 import sys
@@ -104,6 +105,10 @@ def main():
         server.command = command(args)
         print(f"http://{args.bind}:{server.server_port}/h264 | {args.encoder} | "
               f"{args.preset} | trusted networks only", flush=True)
+        def stop(signum, frame):
+            raise KeyboardInterrupt
+
+        signal.signal(signal.SIGTERM, stop)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
