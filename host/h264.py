@@ -82,6 +82,7 @@ class Viewer(http.server.BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--preset", choices=["test", "mac"], default="test")
@@ -93,6 +94,13 @@ def main():
     if args.preset == "mac" and (sys.platform != "darwin" or args.screen < 0):
         parser.error("Mac capture requires macOS and a nonnegative display index")
     with http.server.HTTPServer((args.bind, args.port), Viewer) as server:
+        controls = None
+        if args.mouse:
+            if args.preset != "mac" or args.port != 8090:
+                parser.error("--mouse requires --preset mac on port 8090")
+            import mouse
+            import switchdisplay
+            controls = mouse.start(switchdisplay, args.bind, args.screen)
         server.command = command(args)
         print(f"http://{args.bind}:{server.server_port}/h264 | {args.encoder} | "
               f"{args.preset} | trusted networks only", flush=True)
@@ -100,6 +108,9 @@ def main():
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+        finally:
+            if controls:
+                controls.stop()
 
 
 if __name__ == "__main__":

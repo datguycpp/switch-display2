@@ -91,9 +91,9 @@ class Handler(socketserver.StreamRequestHandler):
                 time.sleep(0.25)
                 return
             self.wfile.write(b'K')
-            while True:
+            while not server.stopping.is_set():
                 data = self.rfile.read(REPORT.size)
-                if len(data) != REPORT.size:
+                if server.stopping.is_set() or len(data) != REPORT.size:
                     break
                 server.pointer.apply(*REPORT.unpack(data))
         except (OSError, ValueError):
@@ -104,6 +104,15 @@ class Handler(socketserver.StreamRequestHandler):
 
 class Server(socketserver.TCPServer):
     allow_reuse_address = True
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.stopping = threading.Event()
+
+    def stop(self):
+        self.stopping.set()
+        self.shutdown()
+        self.server_close()
 
 
 def start(api, bind, screen):

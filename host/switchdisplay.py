@@ -2880,6 +2880,7 @@ def main() -> int:
         fromfile_prefix_chars="@",
         epilog="Options can live in a file, one per line (for example --click-secret=...), "
                "loaded with @FILE: that keeps the secret out of shell history and ps.")
+    ap.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     ap.add_argument("--switch", action="store_true",
                     help="everything a stock Switch needs, on this machine's LAN address: "
                          "--bind LAN-IP --port 80 --dns-port 53 --dns-answer LAN-IP "
@@ -3112,6 +3113,13 @@ def main() -> int:
         os.setgid(gid)
         os.setuid(uid)
         print(f"[priv] dropped privileges to uid={uid} gid={gid}", flush=True)
+    controls = None
+    if args.mouse:
+        if (args.preset not in ("mac-mirror", "mac-extended") or args.port != 8090
+                or args.source or args.tiles or args.fill == "stretch" or args.click_dry_run):
+            raise SystemExit("--mouse requires a native Mac preset on port 8090 without tiles, stretch or dry run")
+        import mouse
+        controls = mouse.start(sys.modules[__name__], args.bind, _mac_screen(args))
     try:
         hub.start()
     except OSError as exc:
@@ -3188,6 +3196,8 @@ def main() -> int:
     finally:
         if injector:
             injector.close()
+        if controls:
+            controls.stop()
         hub.stop()
         server.server_close()
         if dns_sock:
