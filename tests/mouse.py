@@ -54,3 +54,18 @@ with mouse.Server(("127.0.0.1", 0), mouse.Handler) as server:
             time.sleep(0.01)
         assert [e[0] for e in device.events] == [1, 2]
     server.shutdown()
+
+if len(sys.argv) > 1:
+    import subprocess
+    device.events.clear()
+    with mouse.Server(("127.0.0.1", 0), mouse.Handler) as server:
+        server.pin = b"12345678"
+        server.pointer = mouse.Pointer(device, (-1280, -360, 1280, 720))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        subprocess.run([sys.argv[1], str(server.server_address[1])], check=True, timeout=5)
+        server.shutdown()
+        assert [e[0] for e in device.events] == [1,6,2,3,7,22,4,1,2], device.events
+        assert device.events[0][1:3] == (-640, 0)
+        assert device.events[3][1:3] == (-500, 0)
+        assert device.events[4][1] < -500 and device.events[4][2] < 0
+        assert device.events[5][-1] == -1
