@@ -32,8 +32,8 @@ const char* receiveStream(const char* ip, unsigned port, const char* path, Runni
     if (len <= 0 || size_t(len) >= sizeof(request)) return "Invalid request";
     for (int sent = 0, ticks = 0; sent < len; ++ticks) {
         if (!running()) return "Stopped";
-        if (ticks >= 100) return "Connection timed out";
-        int ready = poll(&p, 1, 50);
+        if (ticks >= 500) return "Connection timed out";
+        int ready = poll(&p, 1, 10);
         if (!ready) continue;
         if (ready < 0 || !(p.revents & POLLOUT)) return "Cannot reach host";
         int n = send(fd, request + sent, len - sent, 0);
@@ -44,9 +44,9 @@ const char* receiveStream(const char* ip, unsigned port, const char* path, Runni
     std::vector<uint8_t> buffer(65536);
     int idle = 0;
     while (running()) {
-        int ready = poll(&p, 1, 50);
+        int ready = poll(&p, 1, 10);
         if (!ready) {
-            if (++idle >= 200) return "No data for 10 seconds";
+            if (++idle >= 1000) return "No data for 10 seconds";
             continue;
         }
         if (ready < 0 || !(p.revents & POLLIN)) return "Disconnected";

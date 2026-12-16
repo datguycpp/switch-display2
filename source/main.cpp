@@ -1,6 +1,8 @@
 #include <switch.h>
 #include "h264.hpp"
 #include "video.hpp"
+#include "mouse.hpp"
+#include <chrono>
 
 static bool edit(char* ip, size_t size) {
     SwkbdConfig keyboard{};
@@ -18,7 +20,45 @@ static bool edit(char* ip, size_t size) {
     return true;
 }
 
-static const char* display(const char* ip, PadState& pad, bool& quit, bool h264) {
+static bool enterPin(char* pin) {
+    SwkbdConfig keyboard{};
+    if (R_FAILED(swkbdCreate(&keyboard, 0))) return false;
+    swkbdConfigMakePresetDefault(&keyboard);
+    swkbdConfigSetType(&keyboard, SwkbdType_NumPad);
+    swkbdConfigSetHeaderText(&keyboard, "8-digit mouse PIN from Mac terminal");
+    swkbdConfigSetStringLenMin(&keyboard, 8);
+    swkbdConfigSetStringLenMax(&keyboard, 8);
+    char text[16]{};
+    Result rc = swkbdShow(&keyboard, text, sizeof(text));
+    swkbdClose(&keyboard);
+    if (R_FAILED(rc) || strlen(text) != 8 || strspn(text, "0123456789") != 8) return false;
+    memcpy(pin, text, 9);
+    return true;
+}
+
+static MouseInput sample(PadState& pad) {
+    MouseInput in;
+    auto stick = padGetStickPos(&pad, 0);
+    in.stickX = stick.x;
+    in.stickY = stick.y;
+    in.wheelY = padGetStickPos(&pad, 1).y;
+    auto buttons = padGetButtons(&pad);
+    in.left = buttons & HidNpadButton_ZR;
+    in.right = buttons & HidNpadButton_ZL;
+    HidTouchScreenState state{};
+    if (hidGetTouchScreenStates(&state, 1) && state.count) {
+        in.touches = state.count;
+        in.x = state.touches[0].x;
+        in.y = state.touches[0].y;
+    }
+    return in;
+}
+
+static const char* display(const char* ip, PadState& pad, bool& quit, bool h264, const char* pin) {
+    Mouse mouse;
+    bool control = pin[0];
+    bool visible = false, lost = false;
+    if (control && !mouse.open(ip, pin)) return "Check PIN and --mouse on TCP 8091, or press L for view only";
     Framebuffer fb{};
     if (R_FAILED(framebufferCreate(&fb, nwindowGetDefault(), 1280, 720,
                                    PIXEL_FORMAT_RGBA_8888, 2))) return "Display setup failed";
@@ -32,7 +72,16 @@ static const char* display(const char* ip, PadState& pad, bool& quit, bool h264)
         padUpdate(&pad);
         auto down = padGetButtonsDown(&pad);
         if (down & HidNpadButton_Plus) quit = true;
-        return !quit && !(down & HidNpadButton_B);
+        if (quit || (down & HidNpadButton_B)) return false;
+        if (control) {
+            using namespace std::chrono;
+            auto ms = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+            if (!mouse.update(visible ? sample(pad) : MouseInput{}, ms)) {
+                lost = true;
+                return false;
+            }
+        }
+        return true;
     };
     auto draw = [&](const auto& jpeg) {
         if (!video.decode(jpeg)) return false;
@@ -40,6 +89,7 @@ static const char* display(const char* ip, PadState& pad, bool& quit, bool h264)
         auto dst = static_cast<u32*>(framebufferBegin(&fb, &stride));
         video.render(dst, stride / sizeof(u32));
         framebufferEnd(&fb);
+        visible = true;
         return true;
     };
     auto present = [&](const uint8_t* pixels) {
@@ -48,18 +98,21 @@ static const char* display(const char* ip, PadState& pad, bool& quit, bool h264)
         for (int row = 0; row < 720; ++row)
             memcpy(dst + row * stride, pixels + row * 5120, 5120);
         framebufferEnd(&fb);
+        visible = true;
     };
     auto status = h264 ? viewH264(ip, 8090, running, present) : view(ip, 8090, running, draw);
     framebufferClose(&fb);
-    return status;
+    return lost ? "Mouse disconnected. Check host or press L for view only" : status;
 }
 
 int main() {
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+    hidInitializeTouchScreen();
     PadState pad;
     padInitializeDefault(&pad);
     bool network = R_SUCCEEDED(socketInitializeDefault());
     char ip[16]{};
+    char pin[9]{};
     bool quit = false;
     bool h264 = true;
     const char* status = network ? "Enter your computer's LAN address." : "Socket setup failed.";
@@ -72,24 +125,39 @@ int main() {
             auto down = padGetButtonsDown(&pad);
             if (down & HidNpadButton_Plus) { quit = true; break; }
             if (down & HidNpadButton_Y) h264 = !h264;
-            if (network && (down & HidNpadButton_X)) {
+            if (network && (down & HidNpadButton_L)) {
+                if (pin[0]) {
+                    memset(pin, 0, sizeof(pin));
+                    status = "View only";
+                } else if (!ip[0]) {
+                    status = "Enter the computer IP with X first";
+                } else {
+                    status = enterPin(pin) ? "PIN entered. Press A to connect" : "PIN cancelled";
+                }
+                padUpdate(&pad);
+            } else if (network && (down & HidNpadButton_X)) {
+                memset(pin, 0, sizeof(pin));
                 status = edit(ip, sizeof(ip)) ? "Ready" : "Cancelled or invalid IPv4 address";
                 padUpdate(&pad);
             } else if (network && ip[0] && (down & HidNpadButton_A)) {
                 connectNow = true;
                 break;
             }
-            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.2.0\x1b[0m"
+            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.3.0\x1b[0m"
                    "\x1b[8;6HComputer    %s : 8090"
                    "\x1b[11;6H%s"
                    "\x1b[14;6H[Y] Mode    %s"
                    "\x1b[16;6H[X] Edit IP       [A] Connect       [+] Exit"
-                   "\x1b[18;6HPress B while viewing to disconnect.",
-                   ip[0] ? ip : "unset", status, h264 ? "H.264 / NVDEC" : "MJPEG");
+                   "\x1b[18;6HPress B while viewing to disconnect."
+                   "\x1b[21;6H[L] Mouse    %s"
+                   "\x1b[23;6HTouch to click or drag. Left stick moves. Right stick scrolls."
+                   "\x1b[25;6H[ZR] Left click / drag     [ZL] Right click",
+                   ip[0] ? ip : "unset", status, h264 ? "H.264 / NVDEC" : "MJPEG",
+                   pin[0] ? "PIN set (press L to clear)" : "Off (press L to enter PIN)");
             consoleUpdate(nullptr);
         }
         consoleExit(nullptr);
-        if (connectNow) status = display(ip, pad, quit, h264);
+        if (connectNow) status = display(ip, pad, quit, h264, pin);
     }
     if (network) socketExit();
     return 0;
