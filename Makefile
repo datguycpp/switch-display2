@@ -22,6 +22,8 @@ test:
 	mkdir -p build
 	$(CXX) -std=c++17 -Wall -Wextra tests/stream.cpp -o build/test
 	build/test
+	$(CXX) -std=c++17 -Wall -Wextra tests/discovery.cpp -o build/discovery
+	python3 -B tests/discovery.py build/discovery
 	$(CXX) -std=c++17 -Wall -Wextra tests/input.cpp -o build/input
 	python3 -B tests/mouse.py build/input
 	sh tests/live.sh

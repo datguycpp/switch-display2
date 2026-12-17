@@ -30,5 +30,7 @@ for mode in ("H", "J"):
             data, peer = client.recvfrom(128)
             assert data == discovery.reply(probe, mode, True, "Test Mac")
             assert peer == ("127.0.0.1", port)
+        if len(sys.argv) > 1:
+            subprocess.run([sys.argv[1], str(port), mode], check=True, timeout=5)
     finally:
         responder.stop()
