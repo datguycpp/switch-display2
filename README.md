@@ -5,7 +5,36 @@ Choose H.264 (default) or MJPEG with **Y** in the viewer. Both modes are
 view-only by default. Both support optional Mac mouse control. Audio is
 unavailable. No DNS changes are needed.
 
-## H.264 first connection (0.3.0 test build)
+## Find a computer (0.4.0)
+
+Start an updated host on the computer’s LAN IPv4 address using one of the
+commands below. Open the Switch viewer on the same Wi-Fi. It searches for
+three seconds and selects the first computer that replies. Verify the name
+and IP before connecting or entering a mouse PIN. Discovery is unauthenticated.
+
+| Button | Action |
+| --- | --- |
+| D-pad up/down | Select a computer and match its video mode |
+| A | Connect to the selected computer |
+| R | Clear the selection and search again |
+| X | Enter an IP manually |
+| Y | Override the video mode |
+| L | Enter or clear the optional mouse PIN |
+
+The menu shows up to 16 computers with their IP, video mode and mouse
+availability. Changing computers or refreshing clears the PIN. If a host
+starts after the search finishes, press **R**.
+
+Both host scripts answer local IPv4 broadcast queries on UDP 8092 by default
+when serving on TCP 8090. The default label is the first part of the computer
+hostname. Add `--name "Studio Mac"` to customize it or `--no-discovery` to
+disable replies. Localhost-only servers and tiled MJPEG streams stay hidden.
+Discovery sends no mouse PIN. Keep the network private and avoid forwarding
+these ports. If your router blocks broadcasts or the firewall blocks UDP
+8092, use **X** and **Y** to connect manually. Wi-Fi client isolation can also
+prevent video connections.
+
+## H.264 first connection
 
 Use a trusted private LAN. Video is unencrypted and unauthenticated. Anyone
 with network access to the port can view the desktop. Do not forward the port.
@@ -20,8 +49,7 @@ with network access to the port can view the desktop. Do not forward the port.
    python3 host/h264.py --bind 192.168.1.42 --preset test
    ```
 
-3. In Switch Display, confirm the mode is **H.264 / NVDEC**. Press **X** to
-   enter the computer IP (no port), then **A**. Check for a moving test pattern.
+3. Select the computer, confirm **H.264 / NVDEC**, then press **A**. Check for a moving test pattern.
    Press **B** to disconnect and **A** to test reconnect. Press **+** to quit.
 4. Stop the pattern with Ctrl+C. Grant your terminal macOS screen recording
    permission and start desktop capture.
@@ -57,7 +85,7 @@ python3 host/h264.py --preset mac --bind 192.168.1.42 --screen 0 --mouse
 python3 host/switchdisplay.py --preset mac-mirror --bind 192.168.1.42 --screen 0 --mouse
 ```
 
-1. On the Switch press **X** to enter the IP and **Y** to match the video mode.
+1. Select your computer in the Switch menu and check its IP and Mouse label.
 2. Press **L** and enter the eight-digit PIN printed by the Mac, including any
    leading zeros. Press **A** to connect. Editing the IP clears the PIN.
 3. Test on an empty desktop area before trying a drag. Press **B** to
@@ -95,8 +123,7 @@ Select **MJPEG** with **Y** before connecting to the original Python host.
    python3 host/switchdisplay.py --preset test --bind 192.168.1.42 --port 8090 --width 960 --height 540 --fps 15
    ```
 
-3. Open Switch Display in the Homebrew Menu. Press **X**, type the computer's
-   IP only, confirm, then press **A**. Look for moving color bars. Press **B**
+3. Open Switch Display, select the MJPEG host and press **A**. Look for moving color bars. Press **B**
    to disconnect or **+** to quit. The address lasts until the app exits.
 4. Stop the test host with Ctrl+C. To mirror a Mac, allow screen recording for
    the terminal when prompted, then run the following with your LAN IP.
