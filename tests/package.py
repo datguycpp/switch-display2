@@ -17,5 +17,5 @@ assert icon_size and icon + icon_size <= len(assets)
 assert assets[icon:icon+2] == b"\xff\xd8"
 assert nacp_size == 0x4000 and nacp+nacp_size <= len(assets)
 assert assets[nacp:].startswith(b"Switch Display\0")
-assert assets[nacp+0x3060:].startswith(b"0.3.0\0")
-print(f"Verified Switch Display 0.3.0 NRO ({len(data):,} bytes)")
+assert assets[nacp+0x3060:].startswith(b"0.4.0\0")
+print(f"Verified Switch Display 0.4.0 NRO ({len(data):,} bytes)")

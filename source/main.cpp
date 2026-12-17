@@ -2,6 +2,7 @@
 #include "h264.hpp"
 #include "video.hpp"
 #include "mouse.hpp"
+#include "discovery.hpp"
 #include <chrono>
 
 static bool edit(char* ip, size_t size) {
@@ -115,7 +116,29 @@ int main() {
     char pin[9]{};
     bool quit = false;
     bool h264 = true;
-    const char* status = network ? "Enter your computer's LAN address." : "Socket setup failed.";
+    const char* status = network ? "Looking for computers..." : "Socket setup failed.";
+    Discovery scan;
+    int selected = -1;
+    auto now = [] {
+        using namespace std::chrono;
+        return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    };
+    auto selectHost = [&](int index) {
+        selected = index;
+        const auto& host = scan.hosts[index];
+        memset(pin, 0, sizeof(pin));
+        snprintf(ip, sizeof(ip), "%s", host.ip.c_str());
+        h264 = host.h264;
+        status = host.mouse ? "A to connect. L for mouse PIN." : "A to connect. Host is view only.";
+    };
+    auto refresh = [&] {
+        selected = -1;
+        memset(pin, 0, sizeof(pin));
+        ip[0] = 0;
+        scan.start(randomGet64(), now());
+        status = scan.failed ? "Search unavailable. Enter IP with X." : "Looking for computers...";
+    };
+    if (network) refresh();
     while (!quit) {
         consoleInit(nullptr);
         bool connectNow = false;
@@ -124,7 +147,22 @@ int main() {
             padUpdate(&pad);
             auto down = padGetButtonsDown(&pad);
             if (down & HidNpadButton_Plus) { quit = true; break; }
-            if (down & HidNpadButton_Y) h264 = !h264;
+            if (network && (down & HidNpadButton_R)) refresh();
+            if (scan.searching()) {
+                scan.tick(now());
+                if (selected < 0 && !scan.hosts.empty()) selectHost(0);
+                if (!scan.searching() && scan.hosts.empty())
+                    status = scan.failed ? "Search failed. Enter IP with X." : "No hosts found. R to retry or X for manual IP.";
+            }
+            int count = int(scan.hosts.size());
+            if (count && (down & (HidNpadButton_Up | HidNpadButton_Down))) {
+                int delta = (down & HidNpadButton_Up) ? -1 : 1;
+                selectHost(selected < 0 ? 0 : (selected + delta + count) % count);
+            }
+            if (down & HidNpadButton_Y) {
+                h264 = !h264;
+                status = "Video mode changed manually";
+            }
             if (network && (down & HidNpadButton_L)) {
                 if (pin[0]) {
                     memset(pin, 0, sizeof(pin));
@@ -132,18 +170,24 @@ int main() {
                 } else if (!ip[0]) {
                     status = "Enter the computer IP with X first";
                 } else {
+                    scan.stop();
                     status = enterPin(pin) ? "PIN entered. Press A to connect" : "PIN cancelled";
                 }
                 padUpdate(&pad);
             } else if (network && (down & HidNpadButton_X)) {
                 memset(pin, 0, sizeof(pin));
-                status = edit(ip, sizeof(ip)) ? "Ready" : "Cancelled or invalid IPv4 address";
+                scan.stop();
+                if (edit(ip, sizeof(ip))) {
+                    selected = -1;
+                    status = "Manual IP. Check mode with Y.";
+                } else status = "Cancelled or invalid IPv4 address";
                 padUpdate(&pad);
             } else if (network && ip[0] && (down & HidNpadButton_A)) {
+                scan.stop();
                 connectNow = true;
                 break;
             }
-            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.3.0\x1b[0m"
+            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.4.0\x1b[0m"
                    "\x1b[8;6HComputer    %s : 8090"
                    "\x1b[11;6H%s"
                    "\x1b[14;6H[Y] Mode    %s"
@@ -154,11 +198,21 @@ int main() {
                    "\x1b[25;6H[ZR] Left click / drag     [ZL] Right click",
                    ip[0] ? ip : "unset", status, h264 ? "H.264 / NVDEC" : "MJPEG",
                    pin[0] ? "PIN set (press L to clear)" : "Off (press L to enter PIN)");
+            printf("\x1b[28;6H[R] Search    [Up/Down] Select    %s  %d found",
+                   scan.searching() ? "Searching..." : "", count);
+            int first = std::max(0, selected - 3);
+            for (int i = first; i < std::min(count, first + 5); ++i) {
+                const auto& host = scan.hosts[i];
+                printf("\x1b[%d;6H%s %-28s  %-15s  %-5s  %s", 30+i-first,
+                       selected == i ? ">" : " ", host.name.c_str(), host.ip.c_str(),
+                       host.h264 ? "H.264" : "MJPEG", host.mouse ? "Mouse" : "View");
+            }
             consoleUpdate(nullptr);
         }
         consoleExit(nullptr);
         if (connectNow) status = display(ip, pad, quit, h264, pin);
     }
+    scan.stop();
     if (network) socketExit();
     return 0;
 }

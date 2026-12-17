@@ -14,7 +14,7 @@ $(OUT).elf: source/main.cpp source/*.hpp Makefile
 	  -L$(PORT)/lib -L$(NX)/lib -ljpeg -lavcodec -lswresample -lswscale -lavutil -ldav1d -lz -lnx -o $@
 
 $(OUT).nro: $(OUT).elf
-	nacptool --create "Switch Display" "datguycpp" 0.3.0 $(OUT).nacp
+	nacptool --create "Switch Display" "datguycpp" 0.4.0 $(OUT).nacp
 	elf2nro $< $@ --icon=$(NX)/default_icon.jpg --nacp=$(OUT).nacp
 
 .PHONY: all test
