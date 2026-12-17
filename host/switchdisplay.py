@@ -2880,6 +2880,8 @@ def main() -> int:
         fromfile_prefix_chars="@",
         epilog="Options can live in a file, one per line (for example --click-secret=...), "
                "loaded with @FILE: that keeps the secret out of shell history and ps.")
+    import discovery
+    discovery.options(ap)
     ap.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     ap.add_argument("--switch", action="store_true",
                     help="everything a stock Switch needs, on this machine's LAN address: "
@@ -3189,11 +3191,14 @@ def main() -> int:
     signal.signal(signal.SIGTERM, _terminate)
     if hasattr(signal, "SIGHUP"):  # not on Windows
         signal.signal(signal.SIGHUP, _terminate)
+    responder = discovery.start(args, server, "J")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if responder:
+            responder.stop()
         if injector:
             injector.close()
         if controls:

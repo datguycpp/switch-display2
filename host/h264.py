@@ -83,6 +83,8 @@ class Viewer(http.server.BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    import discovery
+    discovery.options(parser)
     parser.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
@@ -109,11 +111,14 @@ def main():
             raise KeyboardInterrupt
 
         signal.signal(signal.SIGTERM, stop)
+        responder = discovery.start(args, server, "H")
         try:
             server.serve_forever()
         except KeyboardInterrupt:
             pass
         finally:
+            if responder:
+                responder.stop()
             if controls:
                 controls.stop()
 
