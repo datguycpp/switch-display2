@@ -1,8 +1,64 @@
 # Switch Display 2
 
-A native Nintendo Switch homebrew viewer and Python desktop streaming host.
+A native Nintendo Switch homebrew viewer with a Rust desktop host.
 Choose H.264 (default) or MJPEG with **Y** in the viewer. Both modes are
 view-only by default. Both support optional Mac mouse control and stereo audio. No DNS changes are needed.
+
+## Rust desktop host
+
+The [Rune](https://github.com/anomalyco/rune) app in `desktop/` hosts one
+native Switch viewer. It runs without Python. The original Python servers
+remain available for the browser viewer, multiple MJPEG viewers and legacy
+command lines below. Run one host at a time.
+
+### Mac quick start
+
+Install FFmpeg (for example `brew install ffmpeg`). Open **Switch Display.app**.
+Choose **Test pattern**, click **Start sharing** and check the IP shown in
+the window. On the Switch press **R**, select your computer, then press **A**.
+The app binds to the default IPv4 route. If a VPN selects the wrong interface,
+use the explicit CLI bind option below.
+
+Stop sharing to change options. Choose **Desktop** for live capture and
+click the display button again to cycle screens. Allow screen recording
+for the app when prompted. macOS uses VideoToolbox for H.264. For **Mouse**,
+grant Accessibility permission, note the PIN before sharing, and enter it
+with **L** on the Switch. The PIN changes on stop. Enable **Audio** on the
+host and use Minus on the Switch (viewer 0.5.0 or later). Test mode sends
+synthetic tones. Mac system audio uses the bundled Swift ScreenCaptureKit
+helper and includes sound from other apps.
+
+Use a trusted network. Anyone who can reach the stream can view it and
+request enabled audio. Mouse input uses a plaintext PIN. Keep TCP 8090,
+TCP 8091, UDP 8092 and UDP 8093 off the public internet.
+
+### Build and test
+
+Use rustup, Xcode Command Line Tools, CMake and FFmpeg. Rust and Rune
+are pinned in `desktop/`. Run these commands from the repository root.
+
+```sh
+sh desktop/package-mac.sh
+(cd desktop && cargo test --locked)
+sh desktop/test-native.sh
+```
+
+The script produces a locally signed, unnotarized `build/Switch Display.app`
+and `build/Switch-Display-Mac.zip`. The native tests also need the development
+libraries listed below. Tests exercise local streaming, discovery, Rune
+controls and coordinate mapping. Physical Switch playback, live Mac capture
+and actual pointer events still need hardware verification.
+
+The same binary can run without a window. Use `--help` for all options.
+
+```sh
+cd desktop
+cargo run --locked -- --serve --bind 192.168.1.42 --screen 0 --audio --mouse
+```
+
+Omit `--screen` for synthetic video. Use `--mjpeg` for JPEG or `--x264`
+for software H.264. The Rust host targets macOS first. Other platforms
+have not been built or tested.
 
 ## Find a computer (0.5.0)
 
