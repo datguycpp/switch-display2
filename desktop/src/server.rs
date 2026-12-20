@@ -359,6 +359,7 @@ fn serve(s: &mut TcpStream, c: &Config, stop: &Stop, status: &Mutex<String>) -> 
         Ok(())
     });
     let mut first = true;
+    let mut _audio = None;
     let mut last = Instant::now();
     while !stopped(stop) {
         match rx.recv_timeout(Duration::from_millis(50)) {
@@ -375,6 +376,15 @@ fn serve(s: &mut TcpStream, c: &Config, stop: &Stop, status: &Mutex<String>) -> 
                     )?;
                     *status.lock().unwrap() = format!("Streaming to {}", s.peer_addr()?.ip());
                     first = false;
+                    if c.audio {
+                        if let Some(token) = crate::audio::token(&request) {
+                            _audio = Some(crate::audio::start(
+                                s.peer_addr()?.ip(),
+                                token,
+                                c.screen.is_none(),
+                            )?);
+                        }
+                    }
                 }
                 last = Instant::now();
                 s.write_all(&bytes)?;
