@@ -2,10 +2,9 @@
 
 A native Nintendo Switch homebrew viewer and Python desktop streaming host.
 Choose H.264 (default) or MJPEG with **Y** in the viewer. Both modes are
-view-only by default. Both support optional Mac mouse control. Audio is
-unavailable. No DNS changes are needed.
+view-only by default. Both support optional Mac mouse control and stereo audio. No DNS changes are needed.
 
-## Find a computer (0.4.0)
+## Find a computer (0.5.0)
 
 Start an updated host on the computer’s LAN IPv4 address using one of the
 commands below. Open the Switch viewer on the same Wi-Fi. It searches for
@@ -70,6 +69,45 @@ explicit software encoding or for a synthetic test on Linux. Live H.264 screen
 capture currently supports macOS only. The viewer requires Tegra NVDEC for
 H.264 and converts decoded frames to RGBA on the CPU. If initialization or
 playback fails, record the menu error, stop the H.264 server and try MJPEG.
+
+## Stereo audio (optional)
+
+Update the host scripts and the viewer together. Audio is off by default.
+Use a trusted private LAN. Anyone who can request video can also request audio
+when the host has `--audio` enabled. System audio can include calls, alerts
+and apps on other displays. The microphone is never selected. Neither the
+mouse PIN nor the audio session ID encrypts the stream.
+
+1. Install libopus (`brew install opus` on macOS). For live system sound use
+   macOS 13 or newer with the Xcode Command Line Tools (`swiftc`). Grant the
+   host permission to record screen and system audio in Privacy & Security.
+   The first live run compiles `host/SystemAudio.swift` into `build/SystemAudio`.
+2. Start with a test pattern and quiet stereo tones. Substitute your computer's
+   LAN IP and keep the Switch volume low at first.
+
+   ```sh
+   python3 host/h264.py --preset test --bind 192.168.1.42 --audio
+   ```
+
+3. Select the host. Press **− (Minus)** in the menu to enable audio, then
+   **A** to connect. Expect 440 Hz on the left and 660 Hz on the right.
+   During playback **−** mutes or unmutes locally. Muting keeps capture
+   running. Disconnect with **B** and disable audio in the menu to stop
+   requesting it. Restart the host without `--audio` to disable sharing.
+4. Stop the test with Ctrl+C. Run one live host command below. Add `--mouse`
+   if needed.
+
+   ```sh
+   python3 host/h264.py --preset mac --bind 192.168.1.42 --audio
+   python3 host/switchdisplay.py --preset mac-mirror --bind 192.168.1.42 --audio
+   ```
+
+One native viewer at a time receives 48 kHz stereo Opus in 20 ms packets.
+Allow UDP 8093 from the host to the Switch alongside TCP 8090 for video.
+If video plays silently, check both toggles, permissions, firewall and host
+logs. The viewer reports missing audio on disconnect. Live capture and
+on-console playback remain unverified. Audio and video have independent
+timing, so synchronization can vary with Wi-Fi and video decoding latency.
 
 ## Touchscreen and Joy-Con mouse on macOS
 
@@ -145,11 +183,12 @@ or 4 MiB. Press B to return to the menu, then A to retry.
 ## Development
 
 Run `make test` with a C++17 compiler, Python, FFmpeg with libx264,
-libjpeg-turbo and pkg-config for libavcodec, libavutil and libswscale.
+libjpeg-turbo, libopus and pkg-config for libavcodec, libavutil and libswscale.
 On macOS, `ENCODER=videotoolbox make test` checks hardware encoding.
 Both desktop tests use software decoding and two connections to port 18091.
 Switch NVDEC playback has not been verified on a console.
-Set JPEG_PREFIX for nonstandard library locations. The live test uses
+The synthetic stereo tests use TCP 8090 and UDP 8093 on loopback. Stop any
+other host first. Set JPEG_PREFIX and OPUS_PREFIX for custom library paths. The live test uses
 loopback port 18090 and synthetic video, with no desktop capture.
 
 Build with Docker Desktop from the project root. The pinned devkitPro image
