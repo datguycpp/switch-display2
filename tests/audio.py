@@ -4,6 +4,19 @@ import sys
 import time
 import socket
 from contextlib import closing
+from pathlib import Path
+from types import SimpleNamespace
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "host"))
+import sound
+
+assert sound.prepare(SimpleNamespace(audio=False)) is None
+handler = SimpleNamespace(server=SimpleNamespace(sound=None),
+                          headers={"X-Switch-Opus": "1234567890abcdef"})
+assert sound.start(handler) is None
+handler.server.sound = True
+for token in ("", "invalid", "0"*17):
+    handler.headers["X-Switch-Opus"] = token
+    assert sound.start(handler) is None
 
 for script, path, flags in [("h264", "h264", ["--encoder", "x264"]),
                             ("switchdisplay", "mjpeg", [])]:

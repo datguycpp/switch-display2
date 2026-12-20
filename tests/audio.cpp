@@ -3,7 +3,34 @@
 #include <chrono>
 #include <cmath>
 
+static void checkPackets() {
+    AudioReceiver audio;
+    assert(audio.open("127.0.0.1", 0));
+    int count = 0;
+    auto play = [&](const auto&) { ++count; };
+    // Opus 20 ms silence, with a sequence number just before wrap.
+    uint8_t data[17] = {'S','D','O','1',0,0,0,0,0,0,0,0,255,255,0xf8,0xff,0xfe};
+    audio.packet(data, 14, play);
+    data[4] = 1;
+    audio.packet(data, 17, play);
+    assert(!count);
+    data[4] = 0;
+    audio.packet(data, 17, play);
+    audio.packet(data, 17, play);
+    assert(count == 1);
+    data[12] = data[13] = 0;
+    audio.packet(data, 17, play);
+    assert(count == 2);
+    data[13] = 2;
+    audio.packet(data, 17, play);
+    assert(count == 4); // one concealed packet
+    data[13] = 1;
+    audio.packet(data, 17, play);
+    assert(count == 4);
+}
+
 int main(int argc, char** argv) {
+    checkPackets();
     assert(argc == 2);
     AudioReceiver audio;
     assert(audio.open("127.0.0.1", 0x0123456789abcdefULL));
