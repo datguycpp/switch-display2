@@ -254,6 +254,19 @@ impl Server {
             status: Arc::new(Mutex::new("Waiting for Switch".into())),
             pin: String::new(),
         };
+        if c.mouse {
+            #[cfg(target_os = "macos")]
+            {
+                server.pin = format!("{:08}", rand::random_range(0..100000000u32));
+                server.workers.push(crate::mouse::start(
+                    &c,
+                    server.stop.clone(),
+                    server.pin.clone(),
+                )?);
+            }
+            #[cfg(not(target_os = "macos"))]
+            return Err(io::Error::other("Mouse control requires macOS"));
+        }
         if c.discovery && !c.ip.is_loopback() && c.port == 8090 {
             let udp = UdpSocket::bind("0.0.0.0:8092")?;
             udp.set_read_timeout(Some(Duration::from_millis(100)))?;

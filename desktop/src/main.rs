@@ -1,4 +1,6 @@
 mod audio;
+#[cfg(target_os = "macos")]
+mod mouse;
 mod server;
 use server::{Config, Server};
 use std::{
@@ -26,13 +28,14 @@ fn main() -> io::Result<()> {
             "--screen" => c.screen = Some(value()?.parse().map_err(|_| invalid())?),
             "--fps" => c.fps = value()?.parse().map_err(|_| invalid())?,
             "--mbps" => c.mbps = value()?.parse().map_err(|_| invalid())?,
+            "--mouse" => c.mouse = true,
             "--audio" => c.audio = true,
             "--mjpeg" => c.jpeg = true,
             "--x264" => c.software = true,
             "--no-discovery" => c.discovery = false,
             "--help" => {
                 println!(
-                    "switch-display --serve [--bind IPv4 | --lan] [--port 8090] [--name NAME] [--screen INDEX] [--audio] [--mjpeg] [--x264] [--fps 30] [--mbps 6] [--no-discovery]\nDefault: loopback and test pattern."
+                    "switch-display --serve [--bind IPv4 | --lan] [--port 8090] [--name NAME] [--screen INDEX] [--mouse] [--audio] [--mjpeg] [--x264] [--fps 30] [--mbps 6] [--no-discovery]\nDefault: loopback and test pattern."
                 );
                 return Ok(());
             }
