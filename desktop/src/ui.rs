@@ -81,6 +81,7 @@ fn cycle(c: &mut Config) {
 }
 fn toggle(s: &mut State) {
     if s.server.take().is_some() {
+        s.cfg.mouse_pin = crate::server::new_pin();
         s.message = "Sharing stopped".into();
         return;
     }
@@ -99,12 +100,13 @@ fn view(s: &State, _: &mut Cx<State>) -> El {
         .screen
         .map_or("Desktop".into(), |n| format!("Display {}  ›", n + 1));
     let action = if on { "Stop sharing" } else { "Start sharing" };
-    let detail = if let Some(server) = &s.server {
-        if server.pin.is_empty() {
-            "Stop sharing to edit settings.".into()
-        } else {
-            format!("Mouse PIN    {}", server.pin)
-        }
+    let detail = if on {
+        "Stop sharing to edit settings.".into()
+    } else if c.mouse {
+        format!(
+            "Mouse PIN    {}     •     Note it before sharing",
+            c.mouse_pin
+        )
     } else {
         "Unencrypted stream. Use a trusted network.".into()
     };

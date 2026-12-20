@@ -35,7 +35,7 @@ pub fn start(ip: IpAddr, token: u64, test: bool) -> io::Result<Audio> {
     let udp = UdpSocket::bind("0.0.0.0:0")?;
     udp.set_nonblocking(true)?;
     let mut child = if test {
-        spawn(Command::new("ffmpeg").args([
+        spawn(crate::server::ffmpeg().args([
             "-nostdin",
             "-loglevel",
             "error",

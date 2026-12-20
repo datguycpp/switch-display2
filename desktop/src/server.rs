@@ -23,6 +23,7 @@ pub struct Config {
     pub mbps: u32,
     pub audio: bool,
     pub mouse: bool,
+    pub mouse_pin: String,
     pub discovery: bool,
 }
 impl Default for Config {
@@ -50,6 +51,7 @@ impl Default for Config {
             mbps: 6,
             audio: false,
             mouse: false,
+            mouse_pin: new_pin(),
             discovery: true,
         }
     }
@@ -102,7 +104,7 @@ pub fn spawn(c: &mut Command) -> io::Result<Process> {
         .map(Process)
 }
 fn video(c: &Config) -> io::Result<Process> {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = crate::server::ffmpeg();
     let fps = c.fps.to_string();
     cmd.args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
     if let Some(n) = c.screen {
@@ -257,7 +259,7 @@ impl Server {
         if c.mouse {
             #[cfg(target_os = "macos")]
             {
-                server.pin = format!("{:08}", rand::random_range(0..100000000u32));
+                server.pin = c.mouse_pin.clone();
                 server.workers.push(crate::mouse::start(
                     &c,
                     server.stop.clone(),
@@ -409,4 +411,50 @@ fn serve(s: &mut TcpStream, c: &Config, stop: &Stop, status: &Mutex<String>) -> 
         }
     }
     Ok(())
+}
+
+// Finder does not normally inherit the shell's Homebrew PATH.
+pub fn ffmpeg() -> Command {
+    if cfg!(target_os = "macos") {
+        for path in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] {
+            if std::path::Path::new(path).is_file() {
+                return Command::new(path);
+            }
+        }
+    }
+    Command::new("ffmpeg")
+}
+
+pub fn new_pin() -> String {
+    format!("{:08}", rand::random_range(0..100000000u32))
+}
+
+#[test]
+fn local_discovery() {
+    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    udp.set_read_timeout(Some(Duration::from_millis(80)))
+        .unwrap();
+    let addr = udp.local_addr().unwrap();
+    let stop: Stop = Arc::default();
+    let cancel = stop.clone();
+    let worker = thread::spawn(move || {
+        discover(
+            udp,
+            Config {
+                name: "Test Mac".into(),
+                ..Config::default()
+            },
+            cancel,
+        )
+    });
+    let client = UdpSocket::bind("127.0.0.1:0").unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    client.send_to(b"SD2?1 0123456789abcdef", addr).unwrap();
+    let mut buf = [0; 96];
+    let n = client.recv(&mut buf).unwrap();
+    stop.store(true, Ordering::Relaxed);
+    worker.join().unwrap();
+    assert_eq!(&buf[..n], b"SD2!1 0123456789abcdef H 0 Test Mac");
 }
