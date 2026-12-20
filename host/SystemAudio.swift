@@ -49,7 +49,8 @@ final class Capture: NSObject, SCStreamOutput, SCStreamDelegate {
         try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: DispatchQueue(label: "audio"))
         try await stream.startCapture()
         defer { withExtendedLifetime(stream) {} }
-        while true {
+        let parent = getppid()
+        while parent != 1 && getppid() == parent {
             try await Task.sleep(nanoseconds: 1_000_000_000)
         }
     }
