@@ -2,6 +2,7 @@
 #include "h264.hpp"
 #include "video.hpp"
 #include "mouse.hpp"
+#include "playback.hpp"
 #include "discovery.hpp"
 #include <chrono>
 
@@ -55,7 +56,9 @@ static MouseInput sample(PadState& pad) {
     return in;
 }
 
-static const char* display(const char* ip, PadState& pad, bool& quit, bool h264, const char* pin) {
+static const char* display(const char* ip, PadState& pad, bool& quit, bool h264, const char* pin, bool audio) {
+    Playback output;
+    if (audio && !output.open(ip)) return "Audio unavailable. Press Minus to disable and retry.";
     Mouse mouse;
     bool control = pin[0];
     bool visible = false, lost = false;
@@ -74,6 +77,8 @@ static const char* display(const char* ip, PadState& pad, bool& quit, bool h264,
         auto down = padGetButtonsDown(&pad);
         if (down & HidNpadButton_Plus) quit = true;
         if (quit || (down & HidNpadButton_B)) return false;
+        if (audio && (down & HidNpadButton_Minus)) output.muted = !output.muted;
+        output.pump();
         if (control) {
             using namespace std::chrono;
             auto ms = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -101,8 +106,13 @@ static const char* display(const char* ip, PadState& pad, bool& quit, bool h264,
         framebufferEnd(&fb);
         visible = true;
     };
-    auto status = h264 ? viewH264(ip, 8090, running, present) : view(ip, 8090, running, draw);
+    auto status = h264 ? viewH264(ip, 8090, running, present, output.header())
+                       : view(ip, 8090, running, draw, output.header());
     framebufferClose(&fb);
+    if (!lost && visible && audio && !strcmp(status, "Stopped")) {
+        if (output.failed) return "Audio output error. Reconnect or disable with Minus.";
+        if (!output.received()) return "No audio received. Check --audio and UDP 8093.";
+    }
     return lost ? "Mouse disconnected. Check host or press L for view only" : status;
 }
 
@@ -116,6 +126,7 @@ int main() {
     char pin[9]{};
     bool quit = false;
     bool h264 = true;
+    bool audio = false;
     const char* status = network ? "Looking for computers..." : "Socket setup failed.";
     Discovery scan;
     int selected = -1;
@@ -159,6 +170,10 @@ int main() {
                 int delta = (down & HidNpadButton_Up) ? -1 : 1;
                 selectHost(selected < 0 ? 0 : (selected + delta + count) % count);
             }
+            if (down & HidNpadButton_Minus) {
+                audio = !audio;
+                status = audio ? "Host needs --audio. Minus mutes while viewing." : "Audio off";
+            }
             if (down & HidNpadButton_Y) {
                 h264 = !h264;
                 status = "Video mode changed manually";
@@ -187,7 +202,7 @@ int main() {
                 connectNow = true;
                 break;
             }
-            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.4.0\x1b[0m"
+            printf("\x1b[2J\x1b[4;6H\x1b[36mSWITCH DISPLAY   /   0.5.0\x1b[0m"
                    "\x1b[8;6HComputer    %s : 8090"
                    "\x1b[11;6H%s"
                    "\x1b[14;6H[Y] Mode    %s"
@@ -198,6 +213,7 @@ int main() {
                    "\x1b[25;6H[ZR] Left click / drag     [ZL] Right click",
                    ip[0] ? ip : "unset", status, h264 ? "H.264 / NVDEC" : "MJPEG",
                    pin[0] ? "PIN set (press L to clear)" : "Off (press L to enter PIN)");
+            printf("\x1b[19;6H[-] Audio    %s", audio ? "On (Minus to mute while viewing)" : "Off");
             printf("\x1b[28;6H[R] Search    [Up/Down] Select    %s  %d found",
                    scan.searching() ? "Searching..." : "", count);
             int first = std::max(0, selected - 3);
@@ -210,7 +226,7 @@ int main() {
             consoleUpdate(nullptr);
         }
         consoleExit(nullptr);
-        if (connectNow) status = display(ip, pad, quit, h264, pin);
+        if (connectNow) status = display(ip, pad, quit, h264, pin, audio);
     }
     scan.stop();
     if (network) socketExit();

@@ -11,10 +11,10 @@ $(OUT).elf: source/main.cpp source/*.hpp Makefile
 	mkdir -p build
 	$(CXX_NX) $(ARCH) -O2 -Wall -Wextra -std=gnu++17 -D__SWITCH__ -fno-exceptions -fno-rtti \
 	  -isystem $(PORT)/include -isystem $(NX)/include -specs=$(NX)/switch.specs $< \
-	  -L$(PORT)/lib -L$(NX)/lib -ljpeg -lavcodec -lswresample -lswscale -lavutil -ldav1d -lz -lnx -o $@
+	  -L$(PORT)/lib -L$(NX)/lib -ljpeg -lopus -lavcodec -lswresample -lswscale -lavutil -ldav1d -lz -lnx -o $@
 
 $(OUT).nro: $(OUT).elf
-	nacptool --create "Switch Display" "datguycpp" 0.4.0 $(OUT).nacp
+	nacptool --create "Switch Display" "datguycpp" 0.5.0 $(OUT).nacp
 	elf2nro $< $@ --icon=$(NX)/default_icon.jpg --nacp=$(OUT).nacp
 
 .PHONY: all test
