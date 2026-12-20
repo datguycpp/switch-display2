@@ -44,7 +44,7 @@ sh desktop/test-native.sh
 ```
 
 The script produces a locally signed, unnotarized `build/Switch Display.app`
-and `build/Switch-Display-Mac.zip`. The native tests also need the development
+plus a ZIP and a versioned macOS DMG in `build/`. The native tests also need the development
 libraries listed below. Tests exercise local streaming, discovery, Rune
 controls and coordinate mapping. Physical Switch playback, live Mac capture
 and actual pointer events still need hardware verification.

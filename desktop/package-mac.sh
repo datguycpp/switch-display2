@@ -23,3 +23,15 @@ codesign --force --sign - "$app/Contents/MacOS/SystemAudio"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" ../build/Switch-Display-Mac.zip
+
+# Keep the disk image staging directory separate from other build artifacts.
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+ditto "$app" "$stage/Switch Display.app"
+ln -s /Applications "$stage/Applications"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+arch=$(lipo -archs "$app/Contents/MacOS/switch-display" | tr ' ' '-')
+image="../build/SwitchDisplay-$version-macOS-$arch.dmg"
+hdiutil create -ov -fs HFS+ -format UDZO -volname "Switch Display" \
+    -srcfolder "$stage" "$image"
+hdiutil verify "$image"
