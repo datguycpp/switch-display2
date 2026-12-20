@@ -22,6 +22,8 @@ test:
 	mkdir -p build
 	$(CXX) -std=c++17 -Wall -Wextra tests/stream.cpp -o build/test
 	build/test
+	$(CXX) -std=c++17 -Wall -Wextra tests/audio.cpp -I$(OPUS_PREFIX)/include -L$(OPUS_PREFIX)/lib -lopus -o build/audio
+	python3 tests/audio.py
 	$(CXX) -std=c++17 -Wall -Wextra tests/discovery.cpp -o build/discovery
 	python3 -B tests/discovery.py build/discovery
 	$(CXX) -std=c++17 -Wall -Wextra tests/input.cpp -o build/input
@@ -32,3 +34,4 @@ test:
 	build/video
 
 JPEG_PREFIX ?= /opt/homebrew/opt/jpeg-turbo
+OPUS_PREFIX ?= /opt/homebrew/opt/opus

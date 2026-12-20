@@ -14,7 +14,7 @@ struct Socket {
 };
 
 template<class Running, class Feed>
-const char* receiveStream(const char* ip, unsigned port, const char* path, Running running, Feed feed) {
+const char* receiveStream(const char* ip, unsigned port, const char* path, Running running, Feed feed, const char* extra = "") {
     sockaddr_in addr{};
     addr.sin_family = AF_INET;
     addr.sin_port = htons(port);
@@ -26,9 +26,9 @@ const char* receiveStream(const char* ip, unsigned port, const char* path, Runni
     pollfd p{fd, POLLOUT, 0};
     if (connect(fd, (sockaddr*)&addr, sizeof(addr)) < 0 && errno != EINPROGRESS)
         return "Connection failed";
-    char request[128];
+    char request[192];
     int len = snprintf(request, sizeof(request),
-        "GET /%s HTTP/1.0\r\nHost: %s:%u\r\nConnection: close\r\n\r\n", path, ip, port);
+        "GET /%s HTTP/1.0\r\nHost: %s:%u\r\n%sConnection: close\r\n\r\n", path, ip, port, extra);
     if (len <= 0 || size_t(len) >= sizeof(request)) return "Invalid request";
     for (int sent = 0, ticks = 0; sent < len; ++ticks) {
         if (!running()) return "Stopped";
@@ -60,9 +60,9 @@ const char* receiveStream(const char* ip, unsigned port, const char* path, Runni
 }
 
 template<class Running, class Draw>
-const char* view(const char* ip, unsigned port, Running running, Draw draw) {
+const char* view(const char* ip, unsigned port, Running running, Draw draw, const char* extra = "") {
     Stream stream;
     return receiveStream(ip, port, "mjpeg", running, [&](const uint8_t* data, int n) {
         return stream.feed(data, n, draw) ? nullptr : "Invalid stream or JPEG (disable --tiles)";
-    });
+    }, extra);
 }

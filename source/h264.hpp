@@ -131,7 +131,7 @@ public:
 };
 
 template<class Running, class Draw>
-const char* viewH264(const char* ip, unsigned port, Running running, Draw draw) {
+const char* viewH264(const char* ip, unsigned port, Running running, Draw draw, const char* extra = "") {
     H264 decoder;
     if (auto error = decoder.open()) return error;
     H264Stream stream;
@@ -139,5 +139,5 @@ const char* viewH264(const char* ip, unsigned port, Running running, Draw draw) 
         return stream.feed(data, n, [&](const uint8_t* body, int size) {
             return decoder.feed(body, size, draw);
         });
-    });
+    }, extra);
 }
