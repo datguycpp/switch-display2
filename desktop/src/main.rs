@@ -2,6 +2,7 @@ mod audio;
 #[cfg(target_os = "macos")]
 mod mouse;
 mod server;
+mod ui;
 use server::{Config, Server};
 use std::{
     io,
@@ -14,6 +15,10 @@ use std::{
 };
 
 fn main() -> io::Result<()> {
+    if std::env::args().len() == 1 || std::env::args().any(|a| a == "--snap" || a == "--dump") {
+        ui::run();
+        return Ok(());
+    }
     let mut c = Config::default();
     let mut args = std::env::args().skip(1);
     let invalid = || io::Error::other("Invalid option or value. See --help");
