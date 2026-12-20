@@ -13,7 +13,10 @@ command lines below. Run one host at a time.
 
 ### Mac quick start
 
-Install FFmpeg (for example `brew install ffmpeg`). Open **Switch Display.app**.
+Open the DMG and drag **Switch Display.app** into Applications. The updated
+Mac package includes FFmpeg for video and audio. No separate installation
+is needed. If you have the original v0.5.0 DMG, that earlier build requires
+FFmpeg on the Mac (`brew install ffmpeg`).
 Choose **Test pattern**, click **Start sharing** and check the IP shown in
 the window. On the Switch press **R**, select your computer, then press **A**.
 The app binds to the default IPv4 route. If a VPN selects the wrong interface,
@@ -34,7 +37,7 @@ TCP 8091, UDP 8092 and UDP 8093 off the public internet.
 
 ### Build and test
 
-Use rustup, Xcode Command Line Tools, CMake and FFmpeg. Rust and Rune
+Use rustup, Xcode Command Line Tools and CMake. Rust and Rune
 are pinned in `desktop/`. Run these commands from the repository root.
 
 ```sh
@@ -42,6 +45,12 @@ sh desktop/package-mac.sh
 (cd desktop && cargo test --locked)
 sh desktop/test-native.sh
 ```
+
+The first package build downloads FFmpeg 9.1 from ffmpeg.org, checks its
+SHA-256 digest and builds a standalone executable with Apple frameworks.
+The source archive, LGPL text and build recipe are in the app under
+`Contents/Resources/FFmpeg`. Standalone Cargo runs, Python hosts, developer
+tests and the optional `--x264` CLI encoder still use external FFmpeg.
 
 The script produces a locally signed, unnotarized `build/Switch Display.app`
 plus a ZIP and a versioned macOS DMG in `build/`. The native tests also need the development

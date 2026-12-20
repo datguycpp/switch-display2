@@ -9,12 +9,19 @@ c++ -std=c++17 tests/h264.cpp $(pkg-config --cflags --libs libavcodec libavutil 
 c++ -std=c++17 tests/live.cpp -I"$JPEG_PREFIX/include" -L"$JPEG_PREFIX/lib" -ljpeg -o build/live
 c++ -std=c++17 tests/audio.cpp -I"$OPUS_PREFIX/include" -L"$OPUS_PREFIX/lib" -lopus -o build/audio
 app="${HOST_APP:-desktop/target/release/switch-display}"
+host_path=$PATH
+case "$app" in
+    *.app/Contents/MacOS/switch-display)
+        test -x "$(dirname "$app")/ffmpeg"
+        host_path=/usr/bin:/bin
+        ;;
+esac
 check_stream() {
     client=$1
     mode=$2
     port=$3
     shift 3
-    "$app" --serve --port "$port" "$@" &
+    env PATH="$host_path" "$app" --serve --port "$port" "$@" &
     pid=$!
     trap 'kill "$pid" 2>/dev/null || true' EXIT
     sleep 1

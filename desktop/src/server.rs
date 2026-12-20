@@ -104,7 +104,12 @@ pub fn spawn(c: &mut Command) -> io::Result<Process> {
         .map(Process)
 }
 fn video(c: &Config) -> io::Result<Process> {
-    let mut cmd = crate::server::ffmpeg();
+    // libx264 is an explicit CLI option outside the bundled encoder set.
+    let mut cmd = if c.software && !c.jpeg {
+        external_ffmpeg()
+    } else {
+        ffmpeg()
+    };
     let fps = c.fps.to_string();
     cmd.args(["-nostdin", "-hide_banner", "-loglevel", "error"]);
     if let Some(n) = c.screen {
@@ -413,8 +418,17 @@ fn serve(s: &mut TcpStream, c: &Config, stop: &Stop, status: &Mutex<String>) -> 
     Ok(())
 }
 
-// Finder does not normally inherit the shell's Homebrew PATH.
 pub fn ffmpeg() -> Command {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent().filter(|p| p.ends_with("Contents/MacOS")) {
+            return Command::new(dir.join("ffmpeg"));
+        }
+    }
+    external_ffmpeg()
+}
+
+// Finder does not normally inherit the shell's Homebrew PATH.
+fn external_ffmpeg() -> Command {
     if cfg!(target_os = "macos") {
         for path in ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"] {
             if std::path::Path::new(path).is_file() {
