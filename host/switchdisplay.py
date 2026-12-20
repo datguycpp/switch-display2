@@ -2416,6 +2416,9 @@ def make_handler(hub: Hub, clicker: "Clicker | None" = None,
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.close_connection = True
+                import sound
+                audio = None
+                first = True
                 client = hub.add_client(self.client_address[0], "mjpeg")
                 try:
                     while True:
@@ -2431,10 +2434,15 @@ def make_handler(hub: Hub, clicker: "Clicker | None" = None,
                                     break
                                 continue
                         _send_mjpeg_frame(self.connection, frame)
+                        if first:
+                            first = False
+                            audio = sound.start(self)
                         client.count(frame)
                 except (BrokenPipeError, ConnectionResetError, OSError):
                     pass
                 finally:
+                    if audio:
+                        audio.stop()
                     hub.remove_client(client)
             elif path == "/ws":
                 if not ws_upgrade(self):
@@ -2882,6 +2890,7 @@ def main() -> int:
                "loaded with @FILE: that keeps the secret out of shell history and ps.")
     import discovery
     discovery.options(ap)
+    ap.add_argument("--audio", action="store_true", help="offer Mac system audio or synthetic test tones")
     ap.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     ap.add_argument("--switch", action="store_true",
                     help="everything a stock Switch needs, on this machine's LAN address: "
@@ -3115,6 +3124,8 @@ def main() -> int:
         os.setgid(gid)
         os.setuid(uid)
         print(f"[priv] dropped privileges to uid={uid} gid={gid}", flush=True)
+    import sound
+    server.sound = sound.prepare(args)
     controls = None
     if args.mouse:
         if (args.preset not in ("mac-mirror", "mac-extended") or args.port != 8090

@@ -46,6 +46,7 @@ class Viewer(http.server.BaseHTTPRequestHandler):
         except OSError:
             self.send_error(503, "Cannot start FFmpeg")
             return
+        audio = None
         started = False
         last = time.monotonic()
         try:
@@ -64,6 +65,8 @@ class Viewer(http.server.BaseHTTPRequestHandler):
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     started = True
+                    import sound
+                    audio = sound.start(self)
                 self.wfile.write(chunk)
                 last = time.monotonic()
             if not started:
@@ -71,6 +74,8 @@ class Viewer(http.server.BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):
             pass
         finally:
+            if audio:
+                audio.stop()
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -85,6 +90,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     import discovery
     discovery.options(parser)
+    parser.add_argument("--audio", action="store_true", help="offer Mac system audio or synthetic test tones")
     parser.add_argument("--mouse", action="store_true", help="enable PIN-protected native Mac mouse control")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
@@ -97,6 +103,8 @@ def main():
     if args.preset == "mac" and (sys.platform != "darwin" or args.screen < 0):
         parser.error("Mac capture requires macOS and a nonnegative display index")
     with http.server.HTTPServer((args.bind, args.port), Viewer) as server:
+        import sound
+        server.sound = sound.prepare(args)
         controls = None
         if args.mouse:
             if args.preset != "mac" or args.port != 8090:
